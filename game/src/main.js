@@ -236,6 +236,8 @@ function applyEvents(events) {
       case 'thorns': floater(HERO_POS.x, 350, `THORNS +${ev.amount}`, '#8ed94f', 24); break;
       case 'thornsHit': floater(ePos.x, ePos.y - 280, 'THORNS!', '#8ed94f', 24); break;
       case 'power': banner(ev.card.name.toUpperCase() + '!', SUITS[ev.card.suit].color); sfx.trinity(); break;
+      case 'chainArmed': floater(640, 215, 'CHAIN ARMED! Next Attack +50%', '#ffd166', 30); logLine('CHAIN armed — next Attack +50%'); sfx.trinity(); break;
+      case 'chainStrike': floater(640, 215, 'CHAIN STRIKE +50%!', '#ffd166', 34); logLine(`CHAIN STRIKE: ${ev.card.name} +50%`); shake(0.35); break;
       case 'trinity':
         banner('TRINITY! +1 ENERGY, DRAW 1', '#e6c8ff');
         burst(640, 300, '#c99aff', 40, 420);
@@ -457,6 +459,17 @@ function drawBattle(t) {
     ctx.globalAlpha = 1;
   });
   text(ctx, `TURN ${battle.turn}`, 640, 140, 18, 'rgba(255,240,215,0.75)');
+  // chain meter: 3 cards in a turn arm the next Attack (+50%)
+  {
+    const armed = battle.chainArmed;
+    const label = armed ? 'CHAIN ARMED — next Attack +50%!' : `CHAIN ${'●'.repeat(battle.chain)}${'○'.repeat(Math.max(0, 3 - battle.chain))}  3 cards = next Attack +50%`;
+    ctx.font = `800 17px ${FONT}`;
+    const cw2 = ctx.measureText(label).width + 36;
+    if (armed) { ctx.save(); ctx.shadowColor = '#ffd166'; ctx.shadowBlur = 18 + Math.sin(t * 7) * 6; }
+    panel(ctx, 640 - cw2 / 2, 152, cw2, 34, armed ? 'rgba(80,44,4,0.92)' : 'rgba(16,8,20,0.78)', armed ? '#ffd166' : 'rgba(255,209,102,0.45)');
+    if (armed) ctx.restore();
+    text(ctx, label, 640, 170, 17, armed ? '#ffd166' : 'rgba(255,233,200,0.92)');
+  }
 
   // hero
   drawHero(ctx, HERO_POS.x, HERO_POS.y, 1.28, t, state.heroHurt);
@@ -501,7 +514,7 @@ function drawBattle(t) {
     text(ctx, lab.sub, ix + iw / 2, iy + 68, 15, 'rgba(255,240,215,0.9)', 'center', 700);
     text(ctx, 'NEXT', ix + 34, iy + 68, 13, 'rgba(255,240,215,0.6)', 'center', 700);
     // name + hp
-    textShadow(ctx, e.name, ix - 16, iy + 30, e.boss ? 26 : 24, e.elite || e.boss ? '#ffb3c8' : '#ffe9c8', 'right');
+    textShadow(ctx, e.name, pos.x, Math.max(128, pos.y - targetH - 24), e.boss ? 26 : 24, e.elite || e.boss ? '#ffb3c8' : '#ffe9c8');
     hpBar(ctx, pos.x - 132, 448, 264, 36, e.hp, e.maxHp, e.block);
     const pills = [];
     if (e.burn) pills.push({ label: `Burn ${e.burn}`, color: '#c64a12' });
@@ -540,11 +553,15 @@ function drawBattle(t) {
   button(ctx, 1046, 590, 206, 76, 'END TURN', { fill: '#2e8a5a', hover: endHov, size: 30, disabled: !canEnd, sub: 'Enter' });
 
   // combat log
-  state.log.forEach((line, i) => {
-    ctx.globalAlpha = 0.85 - i * 0.16;
-    text(ctx, line, 24, 210 + i * 24, 16, '#ffe9c8', 'left', 600);
-  });
-  ctx.globalAlpha = 1;
+  if (state.log.length) {
+    panel(ctx, 14, 192, 252, 22 + state.log.length * 24, 'rgba(14,8,18,0.66)', 'rgba(255,190,110,0.22)');
+    state.log.forEach((line, i) => {
+      ctx.globalAlpha = 0.92 - i * 0.15;
+      const s = line.length > 30 ? line.slice(0, 29) + '…' : line;
+      text(ctx, s, 26, 216 + i * 24, 15.5, '#ffe9c8', 'left', 600);
+    });
+    ctx.globalAlpha = 1;
+  }
 
   if (state.selectedCard >= 0) {
     textShadow(ctx, 'Choose a target!', 640, 452, 30, '#ffd166');
@@ -868,6 +885,7 @@ function drawHelp() {
     ['Your turn', 'You have 3 energy and draw 5 cards. Click a card (or press 1-9) to play it. Attack cards ask for a target when two enemies stand. Enter ends your turn.'],
     ['Enemy intent', 'The big bubble shows exactly what each enemy will do next. Block before a heavy hit; debuff before a multi-hit.'],
     ['Suits & Trinity', 'Ember burns, Tide blocks and draws, Thorn weakens and stings. Play one card of EACH suit in a turn to trigger TRINITY: +1 energy and draw 1. Prism cards count as every suit.'],
+    ['Chain', 'Every 3rd card you play in a turn arms CHAIN: your next Attack deals +50% damage. Cheap cards first, then the finisher.'],
     ['Statuses', 'Burn ticks at the start of the enemy turn. Weak: deal 25% less. Vulnerable: take 50% more. Block absorbs damage, then fades. Thorns sting attackers.'],
     ['Build your deck', 'After each battle choose 1 of 3 cards (or skip — a lean deck is a strong deck). Rest to heal or upgrade, shop to buy, remove and heal. Elites drop relics.'],
     ['Keys', '1-9 play card · Enter end turn · D deck · C codex · M mute · Esc menu'],
@@ -953,15 +971,16 @@ function stageShot(name, seed) {
     const b = state.battle;
     b.turn = 3; b.energy = 3; b.block = 11; b.thorns = 3; b.strength = 2;
     b.suits = ['ember', 'tide', 'thorn']; b.trinityDone = true;
-    b.hand = [inst('meteor'), inst('vinelash', true), inst('tidewall'), inst('flurry'), inst('sigil')];
+    b.hand = [inst('meteor'), inst('vinelash', true), inst('riptide'), inst('flurry'), inst('sigil')];
+    b.chainArmed = true; b.chain = 0;
     b.drawPile = run.deck.slice(0, 6).map((c) => ({ ...c }));
     b.discard = run.deck.slice(6, 10).map((c) => ({ ...c }));
     const e = b.enemies[0];
     e.hp = 58; e.burn = 6; e.vuln = 2; e.intentIdx = 2; // multi-hit intent
     state.screen = 'battle';
-    state.log = ['TRINITY triggered', 'Played Vine Lash+', 'Ember Knight: Burn 6'];
-    floater(812, 228, '-17', '#ffd166', 60);
-    state.floaters.forEach((f) => { f.t = 0.18; f.x = 812; });
+    state.log = ['CHAIN armed: Attack +50%', 'TRINITY triggered', 'Played Vine Lash+'];
+    floater(905, 215, '-17', '#ffd166', 60);
+    state.floaters.forEach((f) => { f.t = 0.18; f.x = 905; });
     burst(640, 300, '#c99aff', 44, 430);
     burst(640, 300, '#ffd166', 26, 330);
     state.particles.forEach((pt) => { pt.t = pt.life * 0.35; pt.x += pt.vx * 0.22; pt.y += pt.vy * 0.22; });
@@ -970,7 +989,7 @@ function stageShot(name, seed) {
   } else if (name === 'reward') {
     run.floor = 4; run.hp = 47; run.gold = 168;
     run.relics = ['emberfang'];
-    state.reward = { gold: 71, relic: RELICS.find((r) => r.id === 'prismshard'), choices: ['meteor', 'maelstrom', 'thorncrown'] };
+    state.reward = { gold: 71, relic: RELICS.find((r) => r.id === 'prismshard'), choices: ['phoenix', 'bloomguard', 'sunspike'] };
     run.relics.push('prismshard');
     state.screen = 'reward';
   } else if (name === 'map') {
@@ -1109,6 +1128,8 @@ window.__ember = {
     deck: state.run ? state.run.deck.length : null,
     hand: state.battle ? state.battle.hand.map((c) => c.id) : null,
     energy: state.battle ? state.battle.energy : null,
+    chain: state.battle ? state.battle.chain : null,
+    chainArmed: state.battle ? state.battle.chainArmed : null,
     enemies: state.battle ? state.battle.enemies.map((e) => ({ name: e.name, hp: e.hp, dead: e.dead })) : null,
     battleOver: state.battle ? state.battle.over : null,
     won: state.battle ? state.battle.won : null,

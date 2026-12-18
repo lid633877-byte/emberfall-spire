@@ -46,6 +46,13 @@ export const CARDS = [
   { id: 'sigil',    name: 'Trinity Sigil', suit: 'prism', type: 'Skill', rarity: 'rare', cost: 1, fx: { draw: 2, trinityBonus: true }, up: { draw: 3 }, text: 'Draw {draw} cards. Counts as EVERY suit for Trinity.' },
   { id: 'prismblade', name: 'Prism Blade', suit: 'prism', type: 'Attack', rarity: 'rare', cost: 2, fx: { dmg: 9, block: 6, burn: 2 }, up: { dmg: 13, block: 9 }, text: 'Deal {dmg} damage. Gain {block} Block. Apply {burn} Burn. Counts as every suit.' },
   { id: 'lantern',  name: 'Lantern Flare', suit: 'prism', type: 'Skill', rarity: 'uncommon', cost: 1, fx: { block: 5, draw: 1, heal: 2 }, up: { block: 8, heal: 4 }, text: 'Gain {block} Block. Draw {draw} card. Heal {heal} HP.' },
+  // ---- v3 expansion: chain builders ----
+  { id: 'backdraft', name: 'Backdraft',    suit: 'ember', type: 'Attack', rarity: 'uncommon', cost: 2, fx: { dmg: 8, draw: 1, burn: 2 }, up: { dmg: 11, burn: 3 }, text: 'Deal {dmg} damage. Draw {draw} card. Apply {burn} Burn.' },
+  { id: 'phoenix',   name: 'Phoenix Dive', suit: 'ember', type: 'Attack', rarity: 'rare', cost: 2, fx: { dmg: 14, heal: 4, exhaust: true }, up: { dmg: 19, heal: 6 }, text: 'Deal {dmg} damage. Heal {heal} HP. Exhaust.' },
+  { id: 'riptide',   name: 'Riptide',      suit: 'tide',  type: 'Attack', rarity: 'uncommon', cost: 1, fx: { dmg: 7, block: 5 }, up: { dmg: 10, block: 8 }, text: 'Deal {dmg} damage. Gain {block} Block.' },
+  { id: 'kelpsnare', name: 'Kelp Snare',   suit: 'tide',  type: 'Skill',  rarity: 'common', cost: 1, fx: { block: 5, weak: 2 }, up: { block: 8, weak: 3 }, text: 'Gain {block} Block. Apply {weak} Weak.' },
+  { id: 'bloomguard', name: 'Bloomguard',  suit: 'thorn', type: 'Skill',  rarity: 'rare', cost: 2, fx: { block: 14, thorns: 4, draw: 1 }, up: { block: 18, thorns: 6 }, text: 'Gain {block} Block and {thorns} Thorns. Draw {draw} card.' },
+  { id: 'sunspike',  name: 'Sunspike',     suit: 'prism', type: 'Attack', rarity: 'uncommon', cost: 2, fx: { dmg: 12, heal: 3 }, up: { dmg: 16, heal: 5 }, text: 'Deal {dmg} damage. Heal {heal} HP. Counts as every suit.' },
 ];
 
 export const CARD_BY_ID = Object.fromEntries(CARDS.map((c) => [c.id, c]));

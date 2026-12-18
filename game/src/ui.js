@@ -134,8 +134,22 @@ export function drawCard(ctx, ci, x, y, w, h, opts = {}) {
   // type + suit line
   drawSuitIcon(ctx, card.suit, x + w * 0.16, y + h * 0.60, h * 0.035);
   text(ctx, `${suit.name} ${card.type}`, x + w * 0.55, y + h * 0.60, Math.min(19, w * 0.115), suit.dark);
-  // rules text
-  wrap(ctx, cardText(card, ci.up), x + w / 2, y + h * 0.685, w - 26, Math.min(19.5, w * 0.118), '#3a2430', h * 0.095, 'center', 700);
+  // rules text — shrink until it fits in 3 lines above the rarity gem
+  {
+    const txt = cardText(card, ci.up);
+    let size = Math.min(19.5, w * 0.118);
+    const countLines = (s) => {
+      ctx.font = `700 ${s}px ${FONT}`;
+      let lines = 1, line = '';
+      for (const word of txt.split(' ')) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > w - 26 && line) { lines++; line = word; } else line = test;
+      }
+      return lines;
+    };
+    while (countLines(size) > 3 && size > 12) size -= 0.5;
+    wrap(ctx, txt, x + w / 2, y + h * 0.672, w - 26, size, '#3a2430', h * 0.088, 'center', 700);
+  }
   // rarity gem
   const gx = x + w / 2, gy = y + h - 15;
   ctx.beginPath();

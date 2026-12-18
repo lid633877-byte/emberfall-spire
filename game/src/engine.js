@@ -50,7 +50,7 @@ export function newRun(difficulty, seed) {
     hp: 72, maxHp: 72, gold: 60,
     deck: STARTER_DECK.map((id) => inst(id)),
     relics: [],
-    score: 0, kills: 0, cardsPlayed: 0, trinities: 0, battlesWon: 0,
+    score: 0, kills: 0, cardsPlayed: 0, trinities: 0, chainStrikes: 0, battlesWon: 0,
     discovered: new Set(STARTER_DECK),
     nodeType: null,
   };
@@ -95,7 +95,7 @@ export function startBattle(run, nodeType) {
     hand: [], discard: [], exhaust: [],
     energy: 3, maxEnergy: 3, turn: 0,
     block: 0, weak: 0, vuln: 0, strength: 0, thorns: 0,
-    powers: {}, suits: [], trinityDone: false,
+    powers: {}, suits: [], trinityDone: false, chain: 0, chainArmed: false,
     over: false, won: false,
   };
   if (run.relics.includes('tidepearl')) battle.block += 8;
@@ -124,6 +124,8 @@ export function startPlayerTurn(run, battle, events) {
   battle.energy = battle.maxEnergy;
   battle.suits = [];
   battle.trinityDone = false;
+  battle.chain = 0;
+  battle.chainArmed = false;
   if (battle.powers.tidalrhythm) gainBlock(run, battle, battle.powers.tidalrhythm, events);
   let n = 5;
   if (battle.turn === 1 && run.relics.includes('lanternoil')) n += 1;
@@ -232,11 +234,20 @@ export function playCard(run, battle, index, target) {
 
   const targets = fx.all ? alive : (tgt ? [tgt] : []);
   const suitBonus = card.suit === 'ember' && battle.powers.emberheart ? battle.powers.emberheart : 0;
+  // CHAIN: every 3rd card played in a turn arms the next Attack for +50% damage.
+  const chainStrike = !!(fx.dmg && battle.chainArmed);
+  if (chainStrike) {
+    battle.chainArmed = false;
+    run.chainStrikes++;
+    events.push({ type: 'chainStrike', card });
+  }
   if (fx.dmg) {
     const hits = fx.hits || 1;
+    const base = fx.dmg + battle.strength + suitBonus;
+    const perHit = chainStrike ? Math.floor(base * 1.5) : base;
     for (const e of targets) {
       for (let h = 0; h < hits; h++) {
-        damageEnemy(run, battle, e, fx.dmg + battle.strength + suitBonus, events, { fromPlayer: true });
+        damageEnemy(run, battle, e, perHit, events, { fromPlayer: true });
         if (e.dead) break;
       }
     }
@@ -269,6 +280,12 @@ export function playCard(run, battle, index, target) {
     }
   }
 
+  battle.chain++;
+  if (battle.chain >= 3 && !battle.chainArmed) {
+    battle.chain = 0;
+    battle.chainArmed = true;
+    events.push({ type: 'chainArmed' });
+  }
   if (card.type === 'Power' || fx.exhaust) battle.exhaust.push(ci);
   else battle.discard.push(ci);
   checkBattleEnd(run, battle, events);
@@ -367,6 +384,6 @@ export function gainRelic(run, relic) {
 
 export function finalScore(run, won) {
   const raw = (run.floor + 1) * 120 + run.kills * 45 + run.battlesWon * 60 +
-    run.trinities * 35 + run.gold + (won ? 600 + run.hp * 6 : 0);
+    run.trinities * 35 + (run.chainStrikes || 0) * 25 + run.gold + (won ? 600 + run.hp * 6 : 0);
   return Math.round(raw * run.difficulty.scoreMul);
 }
