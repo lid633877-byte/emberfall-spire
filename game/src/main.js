@@ -418,12 +418,12 @@ const ART_HEIGHT = { imp: 222, hound: 198, boar: 198, wraith: 248, bat: 188, wit
 function handRects() {
   const hand = state.battle ? state.battle.hand : [];
   const w = 164, h = 228;
-  const spacing = Math.min(152, hand.length > 1 ? 880 / (hand.length - 1) : 152);
+  const spacing = Math.min(160, hand.length > 1 ? 900 / (hand.length - 1) : 160);
   const totalW = spacing * (hand.length - 1) + w;
   const startX = 640 - totalW / 2;
   return hand.map((ci, i) => {
     const lift = i === state.hoverCard || i === state.selectedCard ? 52 : 0;
-    return { x: startX + i * spacing, y: H - h + 6 - lift, w, h, rot: (i - (hand.length - 1) / 2) * 0.035 };
+    return { x: startX + i * spacing, y: H - h - 16 - lift, w, h, rot: (i - (hand.length - 1) / 2) * 0.035 };
   });
 }
 function intentLabel(intent) {
@@ -443,12 +443,15 @@ function drawBattle(t) {
   drawBackground(ctx, W, H, run.floor + 1, t);
   topBar(t);
   // trinity meter
-  panel(ctx, 476, 66, 328, 54, 'rgba(16,8,20,0.82)', 'rgba(201,154,255,0.55)');
-  text(ctx, 'TRINITY', 548, 93, 19, battle.trinityDone ? '#8ed94f' : '#e6c8ff');
+  if (battle.trinityDone) { ctx.save(); ctx.shadowColor = '#c99aff'; ctx.shadowBlur = 26 + Math.sin(t * 6) * 8; }
+  panel(ctx, 476, 66, 328, 54, 'rgba(16,8,20,0.82)', battle.trinityDone ? '#c99aff' : 'rgba(201,154,255,0.55)');
+  if (battle.trinityDone) ctx.restore();
+  text(ctx, battle.trinityDone ? 'TRINITY!' : 'TRINITY', 548, 93, battle.trinityDone ? 22 : 19, battle.trinityDone ? '#8ed94f' : '#e6c8ff');
   ['ember', 'tide', 'thorn'].forEach((s, i) => {
     const x = 632 + i * 56;
     const lit = battle.suits.includes(s);
-    circle(ctx, x, 93, 21, lit ? SUITS[s].color : 'rgba(255,255,255,0.10)');
+    circle(ctx, x, 93, 21, lit ? SUITS[s].dark : 'rgba(255,255,255,0.10)');
+    if (lit) { ctx.beginPath(); ctx.arc(x, 93, 21, 0, Math.PI * 2); ctx.strokeStyle = SUITS[s].color; ctx.lineWidth = 3; ctx.stroke(); }
     ctx.globalAlpha = lit ? 1 : 0.4;
     drawSuitIcon(ctx, s, x, 93, 13);
     ctx.globalAlpha = 1;
@@ -498,7 +501,7 @@ function drawBattle(t) {
     text(ctx, lab.sub, ix + iw / 2, iy + 68, 15, 'rgba(255,240,215,0.9)', 'center', 700);
     text(ctx, 'NEXT', ix + 34, iy + 68, 13, 'rgba(255,240,215,0.6)', 'center', 700);
     // name + hp
-    textShadow(ctx, e.name, e.boss ? pos.x - 62 : pos.x, Math.max(86, pos.y - targetH - 24), e.boss ? 24 : 23, e.elite || e.boss ? '#ffb3c8' : '#ffe9c8');
+    textShadow(ctx, e.name, ix - 16, iy + 30, e.boss ? 26 : 24, e.elite || e.boss ? '#ffb3c8' : '#ffe9c8', 'right');
     hpBar(ctx, pos.x - 132, 448, 264, 36, e.hp, e.maxHp, e.block);
     const pills = [];
     if (e.burn) pills.push({ label: `Burn ${e.burn}`, color: '#c64a12' });
@@ -563,7 +566,6 @@ function drawBattle(t) {
     ctx.translate(-r.w / 2, -r.h);
     drawCard(ctx, ci, 0, 0, r.w, r.h, { dim: !affordable, glow: i === state.selectedCard || (i === state.hoverCard && affordable), t });
     ctx.restore();
-    text(ctx, String(i + 1), r.x + r.w / 2, H - 14, 15, 'rgba(255,240,215,0.65)');
     hit(r.x, r.y, r.w, r.h, () => tryPlayCard(i));
   });
   if (!battle.hand.length && !battle.over) textShadow(ctx, 'No cards in hand — end your turn', 640, 620, 26, '#ffe9c8');
@@ -580,8 +582,8 @@ function drawReward(t) {
   if (reward.relic) {
     panel(ctx, 440, 178, 400, 76, 'rgba(24,14,32,0.9)', '#ffd166');
     drawRelicIcon(ctx, reward.relic.icon, 492, 216, 24);
-    text(ctx, `RELIC: ${reward.relic.name}`, 678, 202, 23, '#ffd166');
-    text(ctx, reward.relic.desc, 678, 230, 16, '#fff3d6', 'center', 600);
+    text(ctx, `RELIC: ${reward.relic.name}`, 678, 200, 23, '#ffd166');
+    wrap(ctx, reward.relic.desc, 678, 224, 308, 15.5, '#fff3d6', 18, 'center', 600);
   }
   if (reward.choices.length) {
     textShadow(ctx, 'Choose a card for your deck', 640, reward.relic ? 292 : 212, 28, '#fff3d6');
@@ -949,17 +951,22 @@ function stageShot(name, seed) {
     run.relics = ['coalheart', 'tidepearl', 'emberfang'];
     state.battle = startBattle(run, 'elite');
     const b = state.battle;
-    b.turn = 3; b.energy = 2; b.block = 11; b.thorns = 3; b.strength = 2;
-    b.suits = ['ember', 'tide'];
+    b.turn = 3; b.energy = 3; b.block = 11; b.thorns = 3; b.strength = 2;
+    b.suits = ['ember', 'tide', 'thorn']; b.trinityDone = true;
     b.hand = [inst('meteor'), inst('vinelash', true), inst('tidewall'), inst('flurry'), inst('sigil')];
     b.drawPile = run.deck.slice(0, 6).map((c) => ({ ...c }));
     b.discard = run.deck.slice(6, 10).map((c) => ({ ...c }));
     const e = b.enemies[0];
     e.hp = 58; e.burn = 6; e.vuln = 2; e.intentIdx = 2; // multi-hit intent
     state.screen = 'battle';
-    state.log = ['Played Pyrebrand', 'Ember Knight: Burn 6'];
-    floater(830, 250, '-17', '#ffd166', 56);
-    state.floaters.forEach((f) => { f.t = 0.25; });
+    state.log = ['TRINITY triggered', 'Played Vine Lash+', 'Ember Knight: Burn 6'];
+    floater(812, 228, '-17', '#ffd166', 60);
+    state.floaters.forEach((f) => { f.t = 0.18; f.x = 812; });
+    burst(640, 300, '#c99aff', 44, 430);
+    burst(640, 300, '#ffd166', 26, 330);
+    state.particles.forEach((pt) => { pt.t = pt.life * 0.35; pt.x += pt.vx * 0.22; pt.y += pt.vy * 0.22; });
+    banner('TRINITY! +1 ENERGY, DRAW 1', '#e6c8ff');
+    state.banner.t = 0.35;
   } else if (name === 'reward') {
     run.floor = 4; run.hp = 47; run.gold = 168;
     run.relics = ['emberfang'];
@@ -980,7 +987,7 @@ function stageShot(name, seed) {
     state.wonRun = true;
     state.screen = 'victory';
   }
-  state.banner = null;
+  if (name !== 'battle') state.banner = null;
 }
 
 // ---------- main loop ----------

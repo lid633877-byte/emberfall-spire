@@ -116,12 +116,13 @@ export function drawCard(ctx, ci, x, y, w, h, opts = {}) {
   const label = card.name + (ci.up ? '+' : '');
   let nameSize = Math.min(23, w * 0.145);
   ctx.font = `800 ${nameSize}px ${FONT}`;
-  const avail = w - w * 0.34;
+  const nameX = x + w * 0.32;
+  const avail = x + w - 14 - nameX;
   while (ctx.measureText(label).width > avail && nameSize > 11) {
-    nameSize -= 1;
+    nameSize -= 0.5;
     ctx.font = `800 ${nameSize}px ${FONT}`;
   }
-  text(ctx, label, x + w * 0.335, y + h * 0.085, nameSize, '#fff7e8', 'left');
+  text(ctx, label, nameX, y + h * 0.085, nameSize, '#fff7e8', 'left');
   // cost orb
   const cr = w * 0.155;
   circle(ctx, x + cr * 0.95, y + cr * 0.95, cr, '#1d3a8a');
